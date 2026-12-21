@@ -829,30 +829,49 @@ if(location.pathname=='/'){
 </script></body>""")
         return h
     app.view_functions[fname]=wrap
-import hashlib
-def _auth_page(err=''):
-    h="<html><head>"+S+"</head><body style='"+B+";text-align:center;padding:20px;direction:rtl'>"
-    h+="<h1 style='font-size:70px'>💬💬</h1><h1>Akhbarak</h1><p>سجل دخولك بالإيميل</p>"
-    if err: h+="<p style='color:#FF8A80'>"+err+"</p>"
-    h+="<form method='post' action='/auth'>"
-    h+="<input name='email' type='email' required placeholder='الإيميل' style='padding:16px;width:100%;border-radius:12px;border:none;text-align:center;box-sizing:border-box'><br><br>"
-    h+="<input name='password' type='password' required minlength='6' placeholder='كلمة السر (6 حروف على الأقل)' style='padding:16px;width:100%;border-radius:12px;border:none;text-align:center;box-sizing:border-box'><br><br>"
-    h+="<button name='mode' value='login' style='width:100%;background:#2196F3;color:white;padding:16px;border:none;border-radius:12px'>تسجيل الدخول</button><br><br>"
-    h+="<button name='mode' value='register' style='width:100%;background:transparent;color:#2196F3;padding:16px;border:1px solid #2196F3;border-radius:12px'>إنشاء حساب جديد</button>"
-    h+="</form></body></html>"
-    return h
-@app.route('/auth',methods=['POST'])
+import hashlib,os,smtplib,random,time
+from email.message import EmailMessage
+T={'ar':{'create':'إنشاء حساب','email':'البريد الإلكتروني','send':'إرسال','code':'اكتب الكود الوصلك في الإيميل','ok':'تأكيد وفتح التطبيق','sent':'أرسلنا ليك كود في إيميلك','bad':'الكود غلط أو انتهى، حاول تاني','fail':'ما قدرنا نرسل الكود، اتأكد من الإيميل وحاول تاني'},'en':{'create':'Create account','email':'Email address','send':'Send','code':'Enter the code sent to your email','ok':'Verify and open app','sent':'We sent a code to your email','bad':'Wrong or expired code, try again','fail':'Could not send the code, check the email and try again'}}
+def _lang():
+ l=request.args.get('lang') or state.get('lang','ar')
+ if l not in T:l='ar'
+ state['lang']=l;return l
+def _auth_page(err='',step='start'):
+ l=_lang();t=T[l];d='rtl' if l=='ar' else 'ltr'
+ h="<html dir='"+d+"'><head>"+S+"</head><body style='"+B+"'>"
+ h+="<div style='text-align:center;font-size:15px'><a href='/auth?lang=ar&step="+step+"'>العربية</a> | <a href='/auth?lang=en&step="+step+"'>English</a></div>"
+ h+="<h1 style='font-size:70px'>💬💬</h1><h1>Akhbarak</h1>"
+ if err:h+="<p style='color:#FF8A80'>"+err+"</p>"
+ if step=='start':
+  h+="<a href='/auth?step=email&lang="+l+"'><button style='width:100%'>"+t['create']+"</button></a>"
+ elif step=='email':
+  h+="<form method='post' action='/auth'><input name='email' type='email' required placeholder='"+t['email']+"'><button name='mode' value='send' style='width:100%'>"+t['send']+"</button></form>"
+ else:
+  h+="<p>"+t['sent']+"</p><form method='post' action='/auth'><input name='code' inputmode='numeric' required placeholder='"+t['code']+"'><button name='mode' value='verify' style='width:100%'>"+t['ok']+"</button></form>"
+ h+="</body></html>";return h
+@app.route('/auth',methods=['GET','POST'])
 def auth():
-    email=request.form.get('email','').strip().lower()
-    pw=hashlib.sha256(request.form.get('password','').encode()).hexdigest()
-    users=state.setdefault('users',{})
-    if request.form.get('mode')=='register':
-        if email in users: return _auth_page('الإيميل دا مسجل قبل كدا، سجل دخول')
-        users[email]=pw;state['email']=email
-        return redirect('/profile')
-    if users.get(email)!=pw: return _auth_page('الإيميل أو كلمة السر غلط')
-    state['email']=email
-    return redirect('/chats')
+ l=_lang();t=T[l]
+ if request.method=='GET':return _auth_page(step=request.args.get('step','start'))
+ if request.form.get('mode')=='send':
+  email=request.form.get('email','').strip().lower();code=str(random.randint(100000,999999))
+  state['otp']=code;state['otp_email']=email;state['otp_time']=time.time()
+  try:
+   m=EmailMessage();m['Subject']='Akhbarak code: '+code;m['From']=os.environ['EMAIL_USER'];m['To']=email
+   m.set_content('Your Akhbarak code is: '+code)
+   with smtplib.SMTP_SSL('smtp.gmail.com',465,timeout=20) as s:
+    s.login(os.environ['EMAIL_USER'],os.environ['EMAIL_PASS'].replace(' ',''))
+    s.send_message(m)
+  except Exception as e:
+   print('MAIL ERROR',e);return _auth_page(t['fail'],'email')
+  return _auth_page(step='code')
+ if request.form.get('mode')=='verify':
+  if request.form.get('code','').strip()!=state.get('otp') or time.time()-state.get('otp_time',0)>600:
+   return _auth_page(t['bad'],'code')
+  email=state.get('otp_email','');users=state.setdefault('users',{});new=email not in users
+  users[email]='otp';state['email']=email;state['otp']=''
+  return redirect('/profile' if new else '/chats')
+ return _auth_page()
 app.view_functions['home']=lambda:_auth_page()
 app.view_functions['verify']=lambda:redirect('/')
 if __name__=='__main__':
