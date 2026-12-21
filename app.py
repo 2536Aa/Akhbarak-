@@ -829,5 +829,30 @@ if(location.pathname=='/'){
 </script></body>""")
         return h
     app.view_functions[fname]=wrap
-if __name__=='__main__':
+import hashlib
+def _auth_page(err=''):
+    h="<html><head>"+S+"</head><body style='"+B+";text-align:center;padding:20px;direction:rtl'>"
+    h+="<h1 style='font-size:70px'>💬💬</h1><h1>Akhbarak</h1><p>سجل دخولك بالإيميل</p>"
+    if err: h+="<p style='color:#FF8A80'>"+err+"</p>"
+    h+="<form method='post' action='/auth'>"
+    h+="<input name='email' type='email' required placeholder='الإيميل' style='padding:16px;width:100%;border-radius:12px;border:none;text-align:center;box-sizing:border-box'><br><br>"
+    h+="<input name='password' type='password' required minlength='6' placeholder='كلمة السر (6 حروف على الأقل)' style='padding:16px;width:100%;border-radius:12px;border:none;text-align:center;box-sizing:border-box'><br><br>"
+    h+="<button name='mode' value='login' style='width:100%;background:#2196F3;color:white;padding:16px;border:none;border-radius:12px'>تسجيل الدخول</button><br><br>"
+    h+="<button name='mode' value='register' style='width:100%;background:transparent;color:#2196F3;padding:16px;border:1px solid #2196F3;border-radius:12px'>إنشاء حساب جديد</button>"
+    h+="</form></body></html>"
+    return h
+@app.route('/auth',methods=['POST'])
+def auth():
+    email=request.form.get('email','').strip().lower()
+    pw=hashlib.sha256(request.form.get('password','').encode()).hexdigest()
+    users=state.setdefault('users',{})
+    if request.form.get('mode')=='register':
+        if email in users: return _auth_page('الإيميل دا مسجل قبل كدا، سجل دخول')
+        users[email]=pw;state['email']=email
+        return redirect('/profile')
+    if users.get(email)!=pw: return _auth_page('الإيميل أو كلمة السر غلط')
+    state['email']=email
+    return redirect('/chats')
+app.view_functions['home']=lambda:_auth_page()
+app.view_functions['verify']=lambda:redirect('/')if __name__=='__main__':
     app.run(host='0.0.0.0',port=5000)
