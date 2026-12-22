@@ -861,8 +861,8 @@ def auth():
    d=json.dumps({'secret':'x9K7mP2qR8vL4nF6','to':email,'subject':'Akhbarak code','body':'Your Akhbarak code is: '+code}).encode()
    r=urllib.request.Request('https://script.google.com/macros/s/AKfycbxMIbLnpz-Tw_DTAHrqej5NQauV6f4BrcOQyJ9COBUqrzN6KmWKXzl7TeKhVgeQN9E3dg/exec',data=d,headers={'Content-Type':'application/json'})
    urllib.request.urlopen(r,timeout=15).read()
-   return _auth_page(step='code')
-      m=EmailMessage();m['Subject']='Akhbarak code: '+code;m['From']=os.environ['EMAIL_USER'];m['To']=email
+   return _auth_page(step='code')m
+   m=EmailMessage();m['Subject']='Akhbarak code: '+code;m['From']=os.environ['EMAIL_USER'];m['To']=email
    m.set_content('Your Akhbarak code is: '+code)
    with smtplib.SMTP_SSL('smtp.gmail.com',465,timeout=20) as s:
     s.login(os.environ['EMAIL_USER'],os.environ['EMAIL_PASS'].replace(' ',''))
