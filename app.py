@@ -876,3 +876,45 @@ app.view_functions['home']=lambda:_auth_page()
 app.view_functions['verify']=lambda:redirect('/')
 if __name__=='__main__':
     app.run(host='0.0.0.0',port=5000)
+import os as _os,random as _rnd,time as _tm,json as _js,urllib.request as _ur
+T2={'ar':{'email':'البريد الإلكتروني','send':'إرسال','code':'اكتب الكود الوصلك في الإيميل','ok':'تأكيد','sent':'أرسلنا ليك كود في إيميلك','bad':'الكود غلط أو انتهى، حاول تاني','fail':'ما قدرنا نرسل الكود، اتأكد من الإيميل وحاول تاني'},'en':{'email':'Email address','send':'Send','code':'Enter the code sent to your email','ok':'Verify','sent':'We sent a code to your email','bad':'Wrong or expired code, try again','fail':'Could not send the code, check the email and try again'}}
+def _lang2():
+ l=request.args.get('lang') or state.get('lang','ar')
+ if l not in T2:l='ar'
+ state['lang']=l;return l
+def _page2(err='',step='email'):
+ l=_lang2();t=T2[l];d='rtl' if l=='ar' else 'ltr'
+ inp="width:100%;box-sizing:border-box;background:#fff;color:#111;border:0;border-radius:14px;padding:16px;font-size:17px;margin:10px 0;text-align:center"
+ btn="width:100%;background:#1E88E5;color:#fff;border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:bold;margin-top:6px"
+ h="<html dir='"+d+"'><head>"+S+"</head><body style='"+B+"'>"
+ h+="<div style='text-align:center;font-size:15px;margin-bottom:30px'><a style='color:#fff' href='/auth?lang=ar&step="+step+"'>العربية</a> | <a style='color:#fff' href='/auth?lang=en&step="+step+"'>English</a></div>"
+ h+="<div style='max-width:420px;margin:auto;text-align:center'><h1 style='font-size:70px;margin:0'>💬💬</h1><h1>Akhbarak</h1>"
+ if err:h+="<p style='color:#FF8A80'>"+err+"</p>"
+ if step=='code':
+  h+="<p>"+t['sent']+"</p><form method='post' action='/auth'><input name='code' inputmode='numeric' required placeholder='"+t['code']+"' style=\""+inp+"\"><button name='mode' value='verify' style=\""+btn+"\">"+t['ok']+"</button></form>"
+ else:
+  h+="<form method='post' action='/auth'><input name='email' type='email' required placeholder='"+t['email']+"' style=\""+inp+"\"><button name='mode' value='send' style=\""+btn+"\">"+t['send']+"</button></form>"
+ return h+"</div></body></html>"
+def _send2(email,code):
+ sender=_os.environ.get('EMAIL_USER','').strip();key=_os.environ.get('BREVO_API_KEY','').strip()
+ data=_js.dumps({'sender':{'name':'Akhbarak','email':sender},'to':[{'email':email}],'subject':'Akhbarak code: '+code,'textContent':'Your Akhbarak code is: '+code}).encode()
+ req=_ur.Request('https://api.brevo.com/v3/smtp/email',data=data,headers={'api-key':key,'Content-Type':'application/json','Accept':'application/json'})
+ _ur.urlopen(req,timeout=20)
+def _auth2():
+ l=_lang2();t=T2[l]
+ if request.method=='GET':return _page2(step=request.args.get('step','email'))
+ if request.form.get('mode')=='send':
+  email=request.form.get('email','').strip().lower();code=str(_rnd.randint(100000,999999))
+  state['otp']=code;state['otp_email']=email;state['otp_time']=_tm.time()
+  try:_send2(email,code)
+  except Exception as e:
+   print('MAIL ERROR',repr(e),flush=True);return _page2(t['fail'],'email')
+  return _page2(step='code')
+ if request.form.get('mode')=='verify':
+  if request.form.get('code','').strip()!=state.get('otp') or _tm.time()-state.get('otp_time',0)>600:return _page2(t['bad'],'code')
+  email=state.get('otp_email','');users=state.setdefault('users',{});new=email not in users
+  users[email]='otp';state['email']=email;state['otp']=''
+  return redirect('/profile' if new else '/chats')
+ return _page2()
+app.view_functions['auth']=_auth2
+app.view_functions['home']=lambda:_page2()
