@@ -1012,8 +1012,12 @@ def _inject(r):
  try:
   if r.mimetype=='text/html':
    h=r.get_data(as_text=True)
-   if '</body>' in h:r.set_data(h.replace('</body>',_INJECT+'</body>'))
+ if '</body>' in h:r.set_data(h.replace('</body>',_INJECT+'</body>'))
  except Exception:pass
  return r
+def _send2(email,code):
+    d=_js.dumps({'secret':'x9K7mP2qR8vL4nF6','to':email,'subject':'Akhbarak code','body':'Your Akhbarak code is: '+code}).encode()
+    req=_ur.Request('https://script.google.com/macros/s/AKfycbxMIbLnpz-Tw_DTAHrqej5NQauV6f4BrcOQyJ9COBUqrzN6KmWKXzl7TeKhVgeQN9E3dg/exec',data=d,headers={'Content-Type':'application/json'})
+    _ur.urlopen(req,timeout=20).read()  
 if __name__=='__main__':
     app.run(host='0.0.0.0',port=int(_os.environ.get('PORT',5000)))
