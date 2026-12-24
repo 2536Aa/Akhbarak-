@@ -923,3 +923,95 @@ def _auth2():
  return _page2()
 app.view_functions['auth']=_auth2
 app.view_functions['home']=lambda:_page2()
+# ===== تعديلات 1-22 =====
+from flask import make_response as _mr
+import re as _re
+def _auth3():
+ r=_auth2()
+ if request.method=='POST' and request.form.get('mode')=='verify' and state.get('email'):
+  r=_mr(r);r.set_cookie('akhbarak_login',state['email'],max_age=31536000,httponly=True,samesite='Lax')
+ return r
+def _home3():
+ return redirect('/chats') if request.cookies.get('akhbarak_login') else _page2()
+@app.route('/logout')
+def _logout():
+ r=_mr(redirect('/'));r.delete_cookie('akhbarak_login');state.pop('email',None);return r
+app.view_functions['auth']=_auth3;app.view_functions['home']=_home3
+@app.route('/add_contact')
+def _add_contact():
+ n=request.args.get('name','').strip();p=_re.sub(r'\D','',request.args.get('phone',''))
+ if not n:return redirect('/new')
+ contacts.setdefault(n,'');msgs.setdefault(n,[]);state.setdefault('phones',{})[n]=p
+ return redirect('/chat_new?name='+n)
+_old_new=app.view_functions['new']
+def _new2():
+ return _old_new().replace("window.location='/chat_new?name='+encodeURIComponent(n.trim())","location.replace('/add_contact?name='+encodeURIComponent(n.trim())+'&phone='+encodeURIComponent(document.querySelectorAll('input')[2].value))")
+app.view_functions['new']=_new2
+_old_profile=app.view_functions['profile']
+def _profile2():
+ h=_old_profile()
+ return _re.sub(r"<input name='status'[^>]*><br><br>",'',h) if isinstance(h,str) else h
+app.view_functions['profile']=_profile2
+_old_end=app.view_functions['endcall']
+def _end2():
+ loc=_old_end().headers.get('Location','/chats')
+ return "<script>location.replace('"+loc+"')</script>"
+app.view_functions['endcall']=_end2
+@app.route('/shop')
+def _shop():
+ items=[('🛒','سوق الحي'),('👕','ملابس'),('📱','تلفونات وإكسسوارات'),('🏠','أدوات منزلية')]
+ b=''.join("<div style='padding:18px;border-bottom:1px solid #162B4A'><b style='font-size:19px'>"+i+" "+t+"</b></div>" for i,t in items)
+ return page('التسوق',b)
+@app.route('/services')
+def _services():
+ items=[('🔧','سباكة وكهرباء'),('🚕','مشاوير وتوصيل'),('💈','حلاقة'),('🧹','نظافة'),('📚','دروس'),('🏥','صيدليات وعيادات')]
+ b=''.join("<div style='padding:18px;border-bottom:1px solid #162B4A'><b style='font-size:19px'>"+i+" "+t+"</b></div>" for i,t in items)
+ return page('خدمات الحي',b)
+_INJECT=r"""<script>
+(function(){
+ document.querySelectorAll("[onclick='history.back()']").forEach(function(e){e.onclick=function(){location.replace('/chats')}});
+ document.querySelectorAll('.tick').forEach(function(t){t.textContent='✓';t.style.color='black'});
+ var dict={'دردشات':'Chats','تحديثات':'Updates','مجتمعات':'Communities','مكالمات':'Calls','الإعدادات':'Settings','الكل':'All','غير مقروءة':'Unread','المجموعات':'Groups','المفضلة':'Favorites','مؤرشفة':'Archived','الرسالة':'Message','متصل الآن':'Online','جهة اتصال جديدة':'New contact','الاسم الأول':'First name','اسم العائلة':'Last name','حفظ':'Save','مجموعة جديدة':'New group','التسوق':'Shopping','خدمات الحي':'Neighborhood services','معلوماتك':'Your info','اكتب اسمك...':'Your name...','كتم':'Mute','فيديو':'Video','السماعة':'Speaker','إنهاء المكالمة':'End call','المشاركة':'Share','المزيد':'More'};
+ function applyLang(l){localStorage.setItem('lang',l);document.documentElement.dir=l=='en'?'ltr':'rtl';
+  document.querySelectorAll('a,span,b,div,p,h1,h2,h3,button').forEach(function(e){if(e.children.length)return;var s=e.textContent.trim();
+   if(l=='en'&&dict[s]){e.dataset.ar=s;e.textContent=dict[s]}else if(l=='ar'&&e.dataset.ar)e.textContent=e.dataset.ar});
+  document.querySelectorAll('input[placeholder]').forEach(function(e){var s=e.placeholder;
+   if(l=='en'&&dict[s]){e.dataset.ar=s;e.placeholder=dict[s]}else if(l=='ar'&&e.dataset.ar)e.placeholder=e.dataset.ar});}
+ var lb=document.createElement('button');lb.textContent=localStorage.getItem('lang')=='en'?'العربية':'English';
+ lb.style='position:fixed;top:8px;left:8px;z-index:999;background:#2196F3;color:#fff;border:0;border-radius:16px;padding:7px 12px';
+ lb.onclick=function(){var l=localStorage.getItem('lang')=='en'?'ar':'en';applyLang(l);lb.textContent=l=='en'?'العربية':'English'};
+ document.body.appendChild(lb);applyLang(localStorage.getItem('lang')||'ar');
+ if(location.pathname=='/chats'){var d=document.createElement('div');d.style='display:flex;gap:8px;padding:0 12px 10px';
+  d.innerHTML="<a href='/shop' style='flex:1;text-align:center;background:#162B4A;color:white;padding:12px;border-radius:14px;text-decoration:none'>🛒 التسوق</a><a href='/services' style='flex:1;text-align:center;background:#162B4A;color:white;padding:12px;border-radius:14px;text-decoration:none'>🏘️ خدمات الحي</a>";
+  document.body.insertBefore(d,document.body.children[1]);}
+ var f=document.getElementById('sendform');
+ if(f)f.addEventListener('submit',function(e){if(!navigator.onLine){e.preventDefault();
+  var q=JSON.parse(localStorage.getItem('outbox')||'[]');q.push(location.pathname+'?'+new URLSearchParams(new FormData(f)));
+  localStorage.setItem('outbox',JSON.stringify(q));alert('النت ضعيف، الرسالة اتحفظت وحتترسل لما يرجع')}});
+ window.addEventListener('online',function(){var q=JSON.parse(localStorage.getItem('outbox')||'[]');
+  localStorage.removeItem('outbox');q.forEach(function(u){fetch(u)})});
+ var cam=document.getElementById('cam');
+ if(cam){var facing='user',stream=null;
+  window.startCam=function(){navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:true})
+   .then(function(s){stream=s;cam.srcObject=s})
+   .catch(function(e){alert('الكاميرا: '+e.name+' اسمح للكاميرا والمايك من إعدادات المتصفح')})};
+  window.flip=function(){facing=facing=='user'?'environment':'user';
+   if(stream)stream.getTracks().forEach(function(t){t.stop()});startCam()};
+  window.torch=function(){if(!stream)return;var tr=stream.getVideoTracks()[0];
+   var caps=tr.getCapabilities?tr.getCapabilities():{};
+   if(!caps.torch){alert('الفلاش بيشتغل مع الكاميرا الخلفية في تلفونات بتدعمو');return}
+   window._torch=!window._torch;tr.applyConstraints({advanced:[{torch:window._torch}]})};
+  startCam();}
+ window.addGuest=function(){var n=prompt('اسم أو رقم الضيف');if(n)alert('اتضافت دعوة: '+n)};
+ document.querySelectorAll('div').forEach(function(e){var s=e.textContent.trim();
+  if(s=='👤➕')e.onclick=window.addGuest;if(s=='🔦')e.onclick=window.torch;if(s=='🔄')e.onclick=window.flip});
+})();
+</script>"""
+@app.after_request
+def _inject(r):
+ try:
+  if r.mimetype=='text/html':
+   h=r.get_data(as_text=True)
+   if '</body>' in h:r.set_data(h.replace('</body>',_INJECT+'</body>'))
+ except Exception:pass
+ return r
