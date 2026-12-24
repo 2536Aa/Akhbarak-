@@ -1018,7 +1018,7 @@ def _inject(r):
         pass
     return r
 def _send2(to,code):
-    d=_js.dumps({'to':to,'code':code}).encode()
+    d=_js.dumps({'to':to,'secret':os.environ.get('MAIL_SECRET',''),'subject':'كود الدخول - أخبارك','body':'كود الدخول الخاص بك: '+str(code)}).encode()
     req=_ur.Request(os.environ.get('MAIL_URL',''),data=d,headers={'Content-Type':'application/json'})
     _ur.urlopen(req,timeout=20).read() 
 if __name__=='__main__':
