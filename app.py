@@ -879,7 +879,7 @@ def auth():
  return _auth_page()
 app.view_functions['home']=lambda:_auth_page()
 app.view_functions['verify']=lambda:redirect('/')
-if __name__=='__main__':
+if False:
     app.run(host='0.0.0.0',port=5000)
 import os as _os,random as _rnd,time as _tm,json as _js,urllib.request as _ur
 T2={'ar':{'email':'البريد الإلكتروني','send':'إرسال','code':'اكتب الكود الوصلك في الإيميل','ok':'تأكيد','sent':'أرسلنا ليك كود في إيميلك','bad':'الكود غلط أو انتهى، حاول تاني','fail':'ما قدرنا نرسل الكود، اتأكد من الإيميل وحاول تاني'},'en':{'email':'Email address','send':'Send','code':'Enter the code sent to your email','ok':'Verify','sent':'We sent a code to your email','bad':'Wrong or expired code, try again','fail':'Could not send the code, check the email and try again'}}
@@ -1015,3 +1015,5 @@ def _inject(r):
    if '</body>' in h:r.set_data(h.replace('</body>',_INJECT+'</body>'))
  except Exception:pass
  return r
+if __name__=='__main__':
+    app.run(host='0.0.0.0',port=int(_os.environ.get('PORT',5000)))
